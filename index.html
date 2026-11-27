@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PATHIK TV // NEWS-COMMAND v4.1</title>
+<style>
+:root{--bg:#05080f;--panel:#0c1220;--red:#ff1e42;--cyan:#00e5ff;--amber:#ffb300;--green:#00e676;--txt:#f0f6fc;--mut:#7d8da6;--bd:#1c2a44}
+*{box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt);padding-bottom:45px}
+header{background:var(--panel);padding:10px 14px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50}
+.brand{font-size:.95rem;font-weight:800;color:var(--cyan);letter-spacing:.5px}
+.sub{font-size:.63rem;color:var(--mut);font-family:monospace}
+.badge{font-size:.68rem;padding:4px 8px;border-radius:4px;border:1px solid var(--red);color:var(--red);background:rgba(255,30,66,.12);font-weight:bold}
+.wrap{max-width:540px;margin:0 auto;padding:10px}
+.monitor{position:relative;width:100%;background:#000;border:2px solid var(--bd);border-radius:8px;overflow:hidden;margin-bottom:10px;box-shadow:0 0 25px rgba(0,229,255,.15)}
+canvas#pgm{width:100%;display:block;background:#020408}
+.prompter{position:absolute;top:42px;left:8%;right:8%;height:68px;background:rgba(0,0,0,.65);border:1px solid rgba(0,229,255,.4);border-radius:6px;overflow:hidden;padding:6px 10px;pointer-events:none;display:none}
+.prompter-txt{color:#fff;font-size:.95rem;line-height:1.45;font-weight:600;text-align:center;transform:translateY(45px)}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:11px;margin-bottom:10px}
+.ctitle{font-size:.73rem;color:var(--cyan);font-weight:bold;margin-bottom:8px;letter-spacing:.4px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:7px;margin-bottom:8px}
+.btn{flex:1;padding:9px 5px;border-radius:6px;font-size:.73rem;font-weight:bold;cursor:pointer;border:1px solid var(--cyan);background:rgba(0,229,255,.12);color:var(--cyan);transition:.15s;text-align:center;user-select:none}
+.btn:active{transform:scale(.97)}
+.btn.on{background:var(--cyan);color:#000}
+.btn-r{border-color:var(--red);background:rgba(255,30,66,.16);color:var(--red)}
+.btn-r.on{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+.btn-a{border-color:var(--amber);background:rgba(255,179,0,.14);color:var(--amber)}
+.btn-a.on{background:var(--amber);color:#000}
+.btn-g{border-color:var(--green);background:rgba(0,230,118,.14);color:var(--green)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
+input[type=text],textarea{width:100%;background:#04070d;border:1px solid var(--bd);color:#fff;padding:8px 10px;border-radius:6px;font-size:.77rem;margin-bottom:7px}
+.srow{display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--mut);margin-top:4px}
+.srow input{flex:1;accent-color:var(--cyan)}
+.linkbox{background:#04070c;border:1px dashed var(--cyan);padding:8px;border-radius:6px;font-size:.7rem;word-break:break-all;color:var(--cyan);margin-bottom:7px;font-family:monospace}
+.guest-view{display:none;text-align:center;padding:20px 12px}
+input[type=file]{display:none}
+.hiddenvid{position:fixed;left:0;bottom:0;width:64px;height:36px;opacity:.01;pointer-events:none;z-index:-1}
+.gprev{width:110px;height:62px;background:#000;border:1px solid var(--cyan);border-radius:4px;object-fit:cover}
+.dbg{font-size:.62rem;color:var(--mut);font-family:monospace;white-space:pre-wrap;margin-bottom:7px}
+.tapb{display:none;position:fixed;left:10px;right:10px;bottom:60px;z-index:99;background:var(--amber);color:#000;font-weight:bold;font-size:.8rem;text-align:center;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div><div class="brand">📡 PATHIK TV • NEWS-COMMAND v4.1</div><div class="sub">AGORA DUAL-GUEST VIRTUAL STUDIO</div></div>
+  <div class="badge" id="statusBadge">STANDBY</div>
+</header>
+
+<div class="tapb" id="tapBanner">🔊 আওয়াজ শুনতে স্ক্রিনে একবার ট্যাপ করুন</div>
+
+<!-- GUEST VIEW -->
+<div class="wrap guest-view" id="guestView">
+  <div class="card">
+    <div class="ctitle"><span>🎥 FIELD REPORTER LIVE UPLINK</span><span id="gStatus" style="color:var(--amber)">READY</span></div>
+    <div id="gStudioLabel" style="display:none;font-size:.68rem;color:var(--red);font-weight:bold;text-align:left;margin-bottom:4px">🔴 স্টুডিও লাইভ আউটপুট</div>
+    <video id="gReturnVid" autoplay playsinline muted style="display:none;width:100%;border-radius:6px;background:#000;border:2px solid var(--red);margin-bottom:10px"></video>
+    <div style="font-size:.66rem;color:var(--mut);text-align:left;margin-bottom:4px">আপনার ক্যামেরা</div>
+    <video id="gLocalVid" autoplay playsinline muted style="width:55%;border-radius:6px;background:#000;border:1px solid var(--cyan);margin-bottom:10px"></video>
+    <div class="row">
+      <button class="btn on" onclick="startGuestUplink()">📡 স্টুডিওতে লাইভ যুক্ত হন</button>
+      <button class="btn btn-a" onclick="flipGuestCam()">🔄 ক্যামেরা</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="qBtn" onclick="cycleQuality()">📶 কোয়ালিটি: Full HD 1080p</button>
+    </div>
+    <div id="gDebug" style="font-size:.66rem;color:var(--mut);font-family:monospace;margin-bottom:6px;white-space:pre-wrap"></div>
+    <div style="font-size:.72rem;color:var(--mut)">আপনার ভিডিও ও অডিও সরাসরি স্টুডিওতে যাচ্ছে। স্টুডিওর অডিও আপনি শুনতে পাবেন, নিজের কণ্ঠ শুনবেন না। (ইকো এড়াতে ইয়ারফোন ব্যবহার করুন)</div>
+  </div>
+</div>
+
+<!-- STUDIO VIEW -->
+<div class="wrap" id="studioView">
+  <div class="monitor">
+    <canvas id="pgm" width="1280" height="720"></canvas>
+    <div class="prompter" id="prompterBox"><div class="prompter-txt" id="prompterTxt"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="camBtn" onclick="toggleStudioCam()">🎥 ক্যামেরা চালু</button>
+      <button class="btn btn-r" id="recBtn" onclick="toggleRecord()">🔴 REC ভিডিও</button>
+      <button class="btn btn-g" onclick="takeSnapshot()">📸 নিউজ কার্ড</button>
+    </div>
+    <div class="row">
+      <button class="btn btn-a" onclick="flipStudioCam()">🔄 ক্যামেরা বদল</button>
+      <button class="btn" id="mirrorBtn" onclick="toggleMirror()">🪞 মিরর: OFF</button>
+      <button class="btn" id="ratioBtn" onclick="toggleRatio()">📐 16:9 টিভি</button>
+    </div>
+    <div id="dlArea" style="display:none;margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">
+      <span>🛰️ রিমোট গেস্ট (Agora)</span>
+      <span id="guestState" style="color:var(--mut)">GUESTS: 0/2</span>
+    </div>
+    <div class="row">
+      <button class="btn" id="onlineBtn" onclick="toggleOnline()" style="font-size:.8rem">🟢 স্টুডিও অনলাইন করুন</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="cap1Btn" onclick="setMaxGuests(1)">👤 ১ জন গেস্ট</button>
+      <button class="btn on" id="cap2Btn" onclick="setMaxGuests(2)">👥 ২ জন গেস্ট</button>
+    </div>
+    <div class="linkbox" id="inviteLink">লিংক তৈরি হচ্ছে...</div>
+    <div id="guestPreview" style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap"></div>
+    <div class="dbg" id="guestDebug"></div>
+    <div class="row">
+      <button class="btn" onclick="copyInvite()">📋 লিংক কপি</button>
+      <button class="btn btn-a" id="layoutBtn" onclick="toggleLayout()">🪟 গেস্ট: Split</button>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <button class="btn btn-r" onclick="dropAllGuests()">✖ গেস্ট সরান</button>
+      <button class="btn btn-a" onclick="newRoom()">🔁 নতুন লিংক</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle"><span>🏢 ভার্চুয়াল স্টুডিও সেট ও ডেস্ক প্রপস</span><span id="aiTag" style="color:var(--amber)">AI STUDIO READY</span></div>
+    <div class="row">
+      <button class="btn" id="vBgBtn" onclick="toggleVirtualBG()">🏢 স্টুডিও ব্যাকগ্রাউন্ড: OFF</button>
+      <button class="btn btn-a on" id="deskBtn" onclick="toggleDeskProps()">🪑 ডেস্ক ও প্রপস: ON</button>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <label class="btn" for="customStudioFile">🖼️ কাস্টম স্টুডিও ছবি</label>
+      <input type="file" id="customStudioFile" accept="image/*" onchange="loadCustomStudio(this)">
+      <button class="btn btn-r" onclick="resetStudioBG()">🔄 ডিফল্ট স্টুডিও</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle"><span>🎛️ টিভি নিউজ ব্যাকগ্রাউন্ড সাউন্ড মিক্সার</span><span style="color:var(--green)">AUTO-DUCK: ON</span></div>
+    <div class="row">
+      <button class="btn btn-a" id="bedBtn" onclick="toggleNewsBed()">🎵 টিভি নিউজ বেড: OFF</button>
+      <label class="btn" for="bgmFile">📂 MP3 মিউজিক লোড</label>
+      <input type="file" id="bgmFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" onchange="loadCustomBGM(this)">
+    </div>
+    <div class="row">
+      <button class="btn" id="mp3PlayBtn" onclick="toggleCustomBGM()" style="display:none">▶ MP3 প্লে</button>
+      <button class="btn btn-r" onclick="playBreakingSting()">🚨 ব্রেকিং অ্যালার্ট সাউন্ড</button>
+    </div>
+    <div class="row">
+      <button class="btn on" id="monBtn" onclick="toggleGuestMonitor()">🔊 গেস্টের কণ্ঠ ফোনের স্পিকারে: ON</button>
+    </div>
+    <div class="srow">
+      <span>ব্যাকগ্রাউন্ড ভলিউম: <b id="volLbl" style="color:var(--cyan)">30%</b></span>
+      <input type="range" id="bgmVol" min="0" max="100" value="30" oninput="updateBGMVol(this.value)">
+    </div>
+    <div style="font-size:.64rem;color:var(--mut);margin-top:6px">টিপস: ইয়ারফোন লাগালে স্পিকার ON রাখুন। ইয়ারফোন না থাকলে স্পিকার OFF করলে ইকো হবে না।</div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle"><span>🖼️ লাইভ ফুটেজ (B-Roll) ও চ্যানেল লোগো</span><span>MEDIA DECK</span></div>
+    <div class="row" style="margin-bottom:0">
+      <label class="btn btn-a" for="brollFile">🖼️ ঘটনার ছবি লোড</label>
+      <input type="file" id="brollFile" accept="image/*" onchange="loadBRoll(this)">
+      <button class="btn" id="brollToggleBtn" onclick="toggleBRoll()" style="display:none">👁️ ছবি দেখান</button>
+      <label class="btn" for="logoFile">🏷️ চ্যানেল লোগো</label>
+      <input type="file" id="logoFile" accept="image/*" onchange="loadLogo(this)">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle"><span>📺 অন-স্ক্রিন গ্রাফিক্স ও শিরোনাম</span><button class="btn" style="flex:0;padding:2px 8px;font-size:.66rem" id="nameToggleBtn" onclick="toggleNameTag()">নাম ব্যানার: ON</button></div>
+    <div class="row" style="margin-bottom:0">
+      <input type="text" id="chName" value="PATHIK TV" placeholder="চ্যানেলের নাম" style="flex:1">
+      <input type="text" id="locName" value="কুমিল্লা, বাংলাদেশ" placeholder="লোকেশন" style="flex:1">
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <input type="text" id="anchorName" value="এইচ.এম. আলমগীর" placeholder="উপস্থাপক / অতিথির নাম" style="flex:1">
+      <input type="text" id="anchorRole" value="নিজস্ব প্রতিবেদক" placeholder="পদবি" style="flex:1">
+    </div>
+    <input type="text" id="headline" value="ব্রেকিং নিউজ: সরাসরি স্টুডিও থেকে বিশেষ সংবাদ সম্প্রচার চলছে" placeholder="মূল শিরোনাম">
+    <input type="text" id="ticker" value="সর্বশেষ সংবাদ: পথিক টিভির স্টুডিও থেকে সরাসরি সংবাদ বুলেটিন • দেশ ও বিদেশের গুরুত্বপূর্ণ সব খবর জানতে সাথেই থাকুন..." placeholder="নিচের স্ক্রলিং টিকার">
+  </div>
+
+  <div class="card">
+    <div class="ctitle"><span>📜 টেলিপ্রম্পটার স্ক্রিপ্ট</span><button class="btn" style="flex:0;padding:3px 9px;font-size:.68rem" id="tpBtn" onclick="togglePrompter()">চালু করুন</button></div>
+    <textarea id="scriptInput" rows="3">সুপ্রিয় দর্শক, আসসালামু আলাইকুম। পথিক টিভির স্টুডিও থেকে বিশেষ সংবাদ বুলেটিনে আপনাদের স্বাগতম। এই মুহূর্তে আমরা সরাসরি যুক্ত হচ্ছি আমাদের মাঠপর্যায়ের প্রতিনিধির সাথে...</textarea>
+    <div class="srow">
+      <span>স্ক্রল গতি:</span>
+      <input type="range" id="tpSpeed" min="1" max="10" value="3">
+    </div>
+  </div>
+</div>
+
+<video id="hostVid" class="hiddenvid" autoplay playsinline muted></video>
+<audio id="bgmAudio" loop></audio>
+
+<script>
+const params=new URLSearchParams(location.search);
+const guestRoom=params.get('guest');
+const STUDIO_UID=1;
+let maxGuests=2;
+
+/* ---------- Agora SDK লোডার ---------- */
+const SDK_URLS=[
+  'https://download.agora.io/sdk/release/AgoraRTC_N-4.23.4.js',
+  'https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.23.4/AgoraRTC_N-production.js',
+  'https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4/AgoraRTC_N-production.js'
+];
+let sdkPromise=null;
+function sdkReady(){
+  if(window.AgoraRTC)return Promise.resolve();
+  if(sdkPromise)return sdkPromise;
+  sdkPromise=(async()=>{
+    for(const u of SDK_URLS){
+      try{
+        await new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+        if(window.AgoraRTC){
+          try{AgoraRTC.setLogLevel(3);}catch(e){}
+          const showTap=()=>{document.getElementById('tapBanner').style.display='block';};
+          AgoraRTC.onAudioAutoplayFailed=showTap;
+          AgoraRTC.onAutoplayFailed=showTap;
+          return;
+        }
+      }catch(e){}
+    }
+    sdkPromise=null;
+    throw new Error('Agora SDK লোড হয়নি (ইন্টারনেট দেখুন)');
+  })();
+  return sdkPromise;
+}
+sdkReady().catch(()=>{});
+document.addEventListener('click',()=>{document.getElementById('tapBanner').style.display='none';});
+document.addEventListener('touchstart',()=>{document.getElementById('tapBanner').style.display='none';},{passive:true});
+
+async function fetchToken(channel,uid){
+  const r=await fetch('/api/token?channel='+encodeURIComponent(channel)+'&uid='+uid,{cache:'no-store'});
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok||!j||!j.token)throw new Error('টোকেন পাওয়া যায়নি ('+r.status+') '+((j&&j.error)||''));
+  return j;
+}
+function errText(e){return (e&&(e.code||e.name||e.message))||String(e);}
+
+/* ---------- state ---------- */
+let client=null,online=false,room=null,pubAudio=null,pubVideo=null;
+let blocked=new Set();
+let hostStream=null;
+let guests=[];
+let facing='user',isVertical=false,splitMode=true,mirrorHost=false;
+let showName=true,showBRoll=false,brollImg=null,logoImg=null;
+let virtualBGOn=false,deskPropsOn=true,customStudioImg=null;
+let recorder=null,chunks=[],isRec=false,tpOn=false,tpY=45,steamPhase=0;
+
+/* লজিক্যাল সাইজ (ডিজাইন কো-অর্ডিনেট) ও আউটপুট স্কেল: ক্যানভাস এখন 1280x720 (ভার্টিক্যালে 720x1280) */
+let LW=720,LH=405,OS=1280/720,tickerX=720;
+
+let actx=null,mixDest=null,pubDest=null,hostBus=null,musicBus=null,bgmGain=null,bedGain=null;
+let bedOn=false,bedTimer=null,mp3Playing=false,elConnected=false;
+let micSrc=null,micAnalyser=null,micData=null,monitorOn=true;
+
+let cvs=null,ctx=null,hVid=null,bgmEl=null,segCvs=null,segCtx=null,segBusy=false,selfieSeg=null,segLoading=false;
+
+window.addEventListener('pagehide',()=>{try{if(client)client.leave();}catch(e){}});
+['pointerdown','touchstart','click'].forEach(ev=>document.addEventListener(ev,()=>{if(actx)ensureAudio();},{passive:true}));
+
+if(guestRoom){
+  document.getElementById('studioView').style.display='none';
+  document.getElementById('guestView').style.display='block';
+  document.getElementById('statusBadge').innerText='FIELD UPLINK';
+  setInterval(guestInfoTick,2000);
+}else{
+  cvs=document.getElementById('pgm');ctx=cvs.getContext('2d');
+  hVid=document.getElementById('hostVid');bgmEl=document.getElementById('bgmAudio');
+  segCvs=document.createElement('canvas');segCvs.width=960;segCvs.height=540;
+  segCtx=segCvs.getContext('2d');
+  applyCanvasSize();
+  try{room=localStorage.getItem('nc_room_v4');}catch(e){}
+  if(!room)newRoomId();
+  showInvite();
+  setInterval(studioWatchdog,1000);
+  requestAnimationFrame(renderBroadcast);
+}
+
+function applyCanvasSize(){
+  cvs.width=Math.round(LW*OS);
+  cvs.height=Math.round(LH*OS);
+}
+function newRoomId(){
+  room='pathik-'+Math.random().toString(36).substring(2,8);
+  try{localStorage.setItem('nc_room_v4',room);}catch(e){}
+}
+function showInvite(){
+  document.getElementById('inviteLink').innerText=location.origin+location.pathname+'?guest='+room;
+}
+
+function loadSegmentation(){
+  if(selfieSeg||segLoading)return;
+  segLoading=true;
+  const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js';
+  s.crossOrigin='anonymous';
+  s.onload=()=>{
+    try{
+      selfieSeg=new SelfieSegmentation({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${f}`});
+      selfieSeg.setOptions({modelSelection:1,selfieMode:false});
+      selfieSeg.onResults(res=>{
+        segCtx.save();
+        segCtx.clearRect(0,0,segCvs.width,segCvs.height);
+        segCtx.drawImage(res.segmentationMask,0,0,segCvs.width,segCvs.height);
+        segCtx.globalCompositeOperation='source-in';
+        segCtx.drawImage(res.image,0,0,segCvs.width,segCvs.height);
+        segCtx.restore();
+        segBusy=false;
+      });
+    }catch(e){selfieSeg=null;}
+  };
+  s.onerror=()=>{segLoading=false;};
+  document.head.appendChild(s);
+}
+
+/* ================= AUDIO ================= */
+function ensureAudio(){
+  if(!actx){
+    actx=new(window.AudioContext||window.webkitAudioContext)();
+    mixDest=actx.createMediaStreamDestination();   // রেকর্ডিং মিক্স (সবার কণ্ঠ)
+    pubDest=actx.createMediaStreamDestination();   // গেস্টদের কাছে যাওয়া মিক্স (হোস্ট + মিউজিক)
+    hostBus=actx.createGain();
+    musicBus=actx.createGain();
+    bgmGain=actx.createGain();
+    bedGain=actx.createGain();
+    const vol=parseInt(document.getElementById('bgmVol').value)/100;
+    bgmGain.gain.value=vol;
+    bedGain.gain.value=vol*0.75;
+    hostBus.connect(mixDest);hostBus.connect(pubDest);
+    musicBus.connect(mixDest);musicBus.connect(pubDest);musicBus.connect(actx.destination);
+    bgmGain.connect(musicBus);
+    bedGain.connect(musicBus);
+  }
+  if(actx.state==='suspended')actx.resume().catch(()=>{});
+}
+
+function toggleGuestMonitor(){
+  monitorOn=!monitorOn;
+  guests.forEach(g=>{try{if(g.audioTrack)g.audioTrack.setVolume(monitorOn?100:0);}catch(e){}});
+  const b=document.getElementById('monBtn');
+  b.innerText=monitorOn?'🔊 গেস্টের কণ্ঠ ফোনের স্পিকারে: ON':'🔇 গেস্টের কণ্ঠ ফোনের স্পিকারে: OFF';
+  b.classList.toggle('on',monitorOn);
+}
+
+function updateBGMVol(v){
+  document.getElementById('volLbl').innerText=v+'%';
+  if(bgmGain&&actx)bgmGain.gain.setTargetAtTime(v/100,actx.currentTime,0.05);
+  if(bedGain&&actx)bedGain.gain.setTargetAtTime((v/100)*0.75,actx.currentTime,0.05);
+}
+
+function toggleNewsBed(){
+  ensureAudio();
+  const btn=document.getElementById('bedBtn');
+  if(bedOn){
+    bedOn=false;clearInterval(bedTimer);
+    btn.innerText='🎵 টিভি নিউজ বেড: OFF';btn.classList.remove('on');
+    return;
+  }
+  bedOn=true;btn.innerText='🎵 টিভি নিউজ বেড: ON';btn.classList.add('on');
+  let step=0;
+  const playTick=()=>{
+    if(!bedOn)return;
+    const now=actx.currentTime;
+    if(step%4===0){
+      const sub=actx.createOscillator(),sg=actx.createGain();
+      sub.type='triangle';sub.frequency.setValueAtTime(65.41,now);
+      sg.gain.setValueAtTime(0.45,now);sg.gain.exponentialRampToValueAtTime(0.001,now+0.42);
+      sub.connect(sg);sg.connect(bedGain);sub.start(now);sub.stop(now+0.43);
+    }
+    const notes=[523.25,659.25,783.99,659.25,587.33,783.99,880,783.99];
+    const osc=actx.createOscillator(),og=actx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(notes[step%notes.length],now);
+    og.gain.setValueAtTime(step%2===0?0.15:0.08,now);
+    og.gain.exponentialRampToValueAtTime(0.001,now+0.12);
+    osc.connect(og);og.connect(bedGain);osc.start(now);osc.stop(now+0.13);
+    step++;
+  };
+  playTick();
+  bedTimer=setInterval(playTick,230);
+}
+
+function loadCustomBGM(inp){
+  if(!inp.files||!inp.files[0])return;
+  ensureAudio();
+  if(!elConnected){
+    try{
+      const elSrc=actx.createMediaElementSource(bgmEl);
+      elSrc.connect(bgmGain);
+      elConnected=true;
+    }catch(e){}
+  }
+  bgmEl.src=URL.createObjectURL(inp.files[0]);
+  bgmEl.play().then(()=>{
+    mp3Playing=true;
+    const b=document.getElementById('mp3PlayBtn');
+    b.style.display='block';b.innerText='⏸ MP3 পজ';b.classList.add('on');
+  }).catch(()=>{
+    const b=document.getElementById('mp3PlayBtn');
+    b.style.display='block';
+    alert('অডিও চালু করতে ▶ MP3 প্লে বাটনে চাপ দিন।');
+  });
+}
+
+function toggleCustomBGM(){
+  ensureAudio();
+  const b=document.getElementById('mp3PlayBtn');
+  if(mp3Playing){bgmEl.pause();mp3Playing=false;b.innerText='▶ MP3 প্লে';b.classList.remove('on');}
+  else{bgmEl.play().catch(()=>{});mp3Playing=true;b.innerText='⏸ MP3 পজ';b.classList.add('on');}
+}
+
+function playBreakingSting(){
+  ensureAudio();
+  const now=actx.currentTime;
+  const chord=[261.63,329.63,392.00,523.25,783.99];
+  chord.forEach((f,i)=>{
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.type='sawtooth';o.frequency.setValueAtTime(f,now+i*0.05);
+    g.gain.setValueAtTime(0.2,now+i*0.05);
+    g.gain.exponentialRampToValueAtTime(0.001,now+i*0.05+0.55);
+    o.connect(g);g.connect(musicBus);
+    o.start(now+i*0.05);o.stop(now+i*0.05+0.56);
+  });
+}
+
+function voiceLevel(){
+  let max=0;
+  if(micAnalyser&&micData){
+    micAnalyser.getByteFrequencyData(micData);
+    let s=0;for(let i=0;i<micData.length;i++)s+=micData[i];
+    max=Math.max(max,s/micData.length);
+  }
+  guests.forEach(g=>{
+    if(g.ana&&g.anaData){
+      g.ana.getByteFrequencyData(g.anaData);
+      let s=0;for(let i=0;i<g.anaData.length;i++)s+=g.anaData[i];
+      max=Math.max(max,s/g.anaData.length);
+    }
+  });
+  return max;
+}
+
+/* ================= STUDIO ONLINE (AGORA) ================= */
+function setOnlineBtn(state){
+  const b=document.getElementById('onlineBtn');
+  if(state==='on'){b.className='btn btn-r on';b.innerText='⏹ স্টুডিও অফলাইন করুন';}
+  else if(state==='wait'){b.className='btn';b.innerText='⏳ সংযোগ হচ্ছে...';}
+  else{b.className='btn';b.innerText='🟢 স্টুডিও অনলাইন করুন';}
+}
+
+async function toggleOnline(){
+  if(online){await goOffline();return;}
+  setOnlineBtn('wait');
+  try{
+    await goOnline();
+  }catch(e){
+    setOnlineBtn('off');
+    try{if(client){await client.leave();}}catch(x){}
+    client=null;online=false;
+    alert('অনলাইন করা যায়নি: '+errText(e)+'\n(Vercel-এ AGORA_APP_CERT বসানো আছে কিনা এবং সাইট Vercel লিংকে খুলেছেন কিনা দেখুন)');
+  }
+}
+
+async function goOnline(){
+  ensureAudio();
+  await sdkReady();
+  client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+  client.on('user-published',onPublished);
+  client.on('user-unpublished',onUnpublished);
+  client.on('user-left',u=>removeGuestByUid(u.uid));
+  client.on('token-privilege-will-expire',async()=>{
+    try{const t=await fetchToken(room,STUDIO_UID);await client.renewToken(t.token);}catch(e){}
+  });
+  const t=await fetchToken(room,STUDIO_UID);
+  await client.join(t.appId,room,t.token,STUDIO_UID);
+
+  const prog=cvs.captureStream(20);
+  pubVideo=AgoraRTC.createCustomVideoTrack({
+    mediaStreamTrack:prog.getVideoTracks()[0].clone(),
+    bitrateMin:600,bitrateMax:2000
+  });
+  pubAudio=AgoraRTC.createCustomAudioTrack({
+    mediaStreamTrack:pubDest.stream.getAudioTracks()[0].clone()
+  });
+  await client.publish([pubAudio,pubVideo]);
+  online=true;
+  setOnlineBtn('on');
+  if(!hostStream)document.getElementById('statusBadge').innerText='● ONLINE';
+}
+
+async function goOffline(){
+  online=false;
+  try{if(client&&(pubAudio||pubVideo))await client.unpublish([pubAudio,pubVideo].filter(Boolean));}catch(e){}
+  try{if(pubAudio)pubAudio.close();}catch(e){}
+  try{if(pubVideo)pubVideo.close();}catch(e){}
+  pubAudio=null;pubVideo=null;
+  try{if(client)await client.leave();}catch(e){}
+  client=null;
+  [...guests].forEach(removeGuest);
+  setOnlineBtn('off');
+  if(!hostStream)document.getElementById('statusBadge').innerText='STANDBY';
+}
+
+async function newRoom(){
+  const wasOnline=online;
+  if(wasOnline)await goOffline();
+  blocked.clear();
+  newRoomId();showInvite();
+  if(wasOnline){
+    setOnlineBtn('wait');
+    try{await goOnline();}catch(e){setOnlineBtn('off');alert('আবার অনলাইন করুন: '+errText(e));}
+  }
+}
+
+/* ---------- গেস্ট ম্যানেজমেন্ট ---------- */
+function getGuest(uid){return guests.find(g=>g.uid===uid);}
+
+function getOrCreateGuest(uid){
+  let g=getGuest(uid);
+  if(g)return g;
+  if(blocked.has(uid)||guests.length>=maxGuests)return null;
+  const vidEl=document.createElement('video');
+  vidEl.autoplay=true;vidEl.playsInline=true;vidEl.muted=true;
+  vidEl.setAttribute('playsinline','');vidEl.setAttribute('muted','');
+  vidEl.className='gprev';
+  document.getElementById('guestPreview').appendChild(vidEl);
+  g={uid,vidEl,audioTrack:null,src:null,ana:null,anaData:null,announced:false,removed:false};
+  guests.push(g);
+  updateGuestCounter();
+  return g;
+}
+
+function removeGuest(g){
+  if(!g)return;
+  const i=guests.indexOf(g);
+  if(i!==-1)guests.splice(i,1);
+  g.removed=true;
+  try{if(g.src)g.src.disconnect();}catch(e){}
+  try{if(g.ana)g.ana.disconnect();}catch(e){}
+  try{if(g.audioTrack)g.audioTrack.stop();}catch(e){}
+  try{g.vidEl.srcObject=null;if(g.vidEl.parentNode)g.vidEl.parentNode.removeChild(g.vidEl);}catch(e){}
+  updateGuestCounter();
+}
+function removeGuestByUid(uid){removeGuest(getGuest(uid));}
+
+function updateGuestCounter(){
+  const el=document.getElementById('guestState');
+  if(guests.length>0){el.innerText=`🟢 GUESTS: ${guests.length}/${maxGuests}`;el.style.color='#00e676';}
+  else{el.innerText=`GUESTS: 0/${maxGuests}`;el.style.color='var(--mut)';}
+}
+
+function setMaxGuests(n){
+  maxGuests=n;
+  document.getElementById('cap1Btn').classList.toggle('on',n===1);
+  document.getElementById('cap2Btn').classList.toggle('on',n===2);
+  while(guests.length>maxGuests){const g=guests[guests.length-1];blocked.add(g.uid);removeGuest(g);}
+  updateGuestCounter();
+}
+
+function dropAllGuests(){
+  [...guests].forEach(g=>{blocked.add(g.uid);removeGuest(g);});
+}
+
+function hookGuestAudio(g,mediaTrack){
+  try{if(g.src)g.src.disconnect();}catch(e){}
+  try{
+    g.src=actx.createMediaStreamSource(new MediaStream([mediaTrack]));
+    g.src.connect(mixDest);
+    g.ana=actx.createAnalyser();g.ana.fftSize=256;
+    g.src.connect(g.ana);
+    g.anaData=new Uint8Array(g.ana.frequencyBinCount);
+  }catch(e){g.src=null;}
+}
+
+async function onPublished(user,mediaType){
+  if(user.uid===STUDIO_UID)return;
+  const g=getOrCreateGuest(user.uid);
+  if(!g)return;
+  try{
+    await client.subscribe(user,mediaType);
+    if(g.removed)return;
+    if(mediaType==='video'&&user.videoTrack){
+      g.vidEl.srcObject=new MediaStream([user.videoTrack.getMediaStreamTrack()]);
+      g.vidEl.play().catch(()=>{});
+    }
+    if(mediaType==='audio'&&user.audioTrack){
+      g.audioTrack=user.audioTrack;
+      user.audioTrack.play();
+      user.audioTrack.setVolume(monitorOn?100:0);
+      ensureAudio();
+      hookGuestAudio(g,user.audioTrack.getMediaStreamTrack());
+    }
+  }catch(e){console.warn('subscribe',e);}
+}
+
+function onUnpublished(user,mediaType){
+  const g=getGuest(user.uid);
+  if(!g)return;
+  if(mediaType==='video'){try{g.vidEl.srcObject=null;}catch(e){}}
+}
+
+function studioWatchdog(){
+  const lines=[];
+  lines.push('অবস্থা: '+(online?('অনলাইন • '+(client?client.connectionState:'-')):'অফলাইন')+' | আউটপুট '+(cvs?cvs.width+'x'+cvs.height:''));
+  guests.forEach((g,i)=>{
+    if(!g.announced&&guestHasFrame(g)){g.announced=true;playBreakingSting();}
+    lines.push(`G${i+1} (uid ${g.uid}): ভিডিও ${g.vidEl.videoWidth}x${g.vidEl.videoHeight} | অডিও ${g.audioTrack?'✔':'✖'}`);
+  });
+  const d=document.getElementById('guestDebug');
+  if(d)d.innerText=lines.join('\n');
+}
+
+function copyInvite(){
+  const txt=document.getElementById('inviteLink').innerText;
+  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>alert('গেস্ট লিংক কপি হয়েছে!')).catch(()=>prompt('লিংকটি কপি করুন:',txt));
+  else prompt('লিংকটি কপি করুন:',txt);
+}
+
+/* ================= GUEST SIDE (ফুল এইচডি) ================= */
+const GQ=[
+  {n:'Full HD 1080p',w:1920,h:1080,f:30,min:2000,max:4000},
+  {n:'HD 720p',w:1280,h:720,f:30,min:1000,max:2200},
+  {n:'ইকো 360p',w:640,h:360,f:15,min:200,max:700}
+];
+let gQi=0,gMic=null,gCam=null,gPublished=false,gFacing='user';
+const gUid=1000+Math.floor(Math.random()*900000000);
+
+function gDebug(t){const d=document.getElementById('gDebug');if(d)d.innerText=t;}
+function gSet(txt,color){const s=document.getElementById('gStatus');s.innerText=txt;s.style.color=color||'var(--amber)';}
+
+function qCfg(){
+  const q=GQ[gQi];
+  return {width:{ideal:q.w},height:{ideal:q.h},frameRate:q.f,bitrateMin:q.min,bitrateMax:q.max};
+}
+async function makeCam(){
+  return AgoraRTC.createCameraVideoTrack({facingMode:gFacing,encoderConfig:qCfg()});
+}
+async function cycleQuality(){
+  gQi=(gQi+1)%GQ.length;
+  document.getElementById('qBtn').innerText='📶 কোয়ালিটি: '+GQ[gQi].n;
+  if(gCam){
+    try{await gCam.setEncoderConfiguration(qCfg());}catch(e){gDebug('কোয়ালিটি বদলাতে সমস্যা: '+errText(e));}
+  }
+}
+function guestInfoTick(){
+  if(!gCam)return;
+  try{
+    const s=gCam.getMediaStreamTrack().getSettings();
+    gDebug('ক্যামেরা: '+(s.width||'?')+'x'+(s.height||'?')+' @'+Math.round(s.frameRate||0)+'fps | সেট: '+GQ[gQi].n+(client?' | সংযোগ: '+client.connectionState:''));
+  }catch(e){}
+}
+
+function gStudioOnline(on){
+  const rv=document.getElementById('gReturnVid');
+  rv.style.display=on?'block':'none';
+  document.getElementById('gStudioLabel').style.display=on?'block':'none';
+  if(on)gSet('🔴 LIVE ON AIR','var(--red)');
+  else if(gPublished)gSet('স্টুডিওর অপেক্ষায়...','var(--amber)');
+}
+
+async function gOnPublished(user,mt){
+  try{
+    if(user.uid===STUDIO_UID){
+      await client.subscribe(user,mt);
+      if(mt==='video'&&user.videoTrack){
+        const rv=document.getElementById('gReturnVid');
+        rv.srcObject=new MediaStream([user.videoTrack.getMediaStreamTrack()]);
+        rv.play().catch(()=>{});
+        gStudioOnline(true);
+      }
+      if(mt==='audio'&&user.audioTrack)user.audioTrack.play();
+    }else if(mt==='audio'){
+      await client.subscribe(user,'audio');
+      if(user.audioTrack)user.audioTrack.play();
+    }
+  }catch(e){gDebug('subscribe error: '+errText(e));}
+}
+function gOnUnpublished(user,mt){
+  if(user.uid===STUDIO_UID&&mt==='video'){
+    try{document.getElementById('gReturnVid').srcObject=null;}catch(e){}
+    gStudioOnline(false);
+  }
+}
+
+async function startGuestUplink(){
+  try{
+    gSet('CONNECTING...');
+    await sdkReady();
+    if(!client){
+      client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+      client.on('user-published',gOnPublished);
+      client.on('user-unpublished',gOnUnpublished);
+      client.on('user-left',u=>{if(u.uid===STUDIO_UID)gStudioOnline(false);});
+      client.on('token-privilege-will-expire',async()=>{
+        try{const t=await fetchToken(guestRoom,gUid);await client.renewToken(t.token);}catch(e){}
+      });
+    }
+    if(!gMic)gMic=await AgoraRTC.createMicrophoneAudioTrack({AEC:true,ANS:true,AGC:true});
+    if(!gCam)gCam=await makeCam();
+    const lv=document.getElementById('gLocalVid');
+    lv.srcObject=new MediaStream([gCam.getMediaStreamTrack()]);
+    lv.play().catch(()=>{});
+
+    if(client.connectionState==='DISCONNECTED'){
+      const t=await fetchToken(guestRoom,gUid);
+      await client.join(t.appId,guestRoom,t.token,gUid);
+    }
+    if(!gPublished){
+      await client.publish([gMic,gCam]);
+      gPublished=true;
+    }
+    gSet('স্টুডিওর অপেক্ষায়...','var(--amber)');
+  }catch(e){
+    gSet('ERROR','var(--red)');
+    const n=(e&&(e.name||e.code))||'';
+    let msg='সংযোগ হয়নি: '+errText(e);
+    if(/NOT_ALLOWED|NotAllowed|PERMISSION/i.test(n+msg))msg+='\nব্রাউজারে ক্যামেরা ও মাইক্রোফোন Allow করুন।';
+    else if(/NOT_READABLE|NotReadable|DEVICE/i.test(n+msg))msg+='\nক্যামেরা অন্য অ্যাপ বা ট্যাবে চালু আছে। সেগুলো বন্ধ করে আবার চাপুন।';
+    gDebug(msg);
+    alert(msg);
+  }
+}
+
+async function flipGuestCam(){
+  gFacing=gFacing==='environment'?'user':'environment';
+  if(!gCam)return;
+  try{
+    if(gPublished)await client.unpublish([gCam]);
+    try{gCam.stop();gCam.close();}catch(e){}
+    gCam=null;
+    await new Promise(r=>setTimeout(r,300));
+    gCam=await makeCam();
+    const lv=document.getElementById('gLocalVid');
+    lv.srcObject=new MediaStream([gCam.getMediaStreamTrack()]);
+    lv.play().catch(()=>{});
+    if(gPublished)await client.publish([gCam]);
+  }catch(e){gDebug('ক্যামেরা বদলাতে সমস্যা: '+errText(e));}
+}
+
+/* ================= HOST CAMERA ================= */
+async function startCameraStream(){
+  ensureAudio();
+  const audioC={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+  try{
+    hostStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:audioC});
+  }catch(e){
+    const devs=await navigator.mediaDevices.enumerateDevices();
+    const cams=devs.filter(d=>d.kind==='videoinput');
+    const tgt=facing==='environment'?cams[cams.length-1]:cams[0];
+    hostStream=await navigator.mediaDevices.getUserMedia({video:tgt?{deviceId:{exact:tgt.deviceId}}:true,audio:audioC});
+  }
+  hVid.srcObject=hostStream;
+  hVid.onloadedmetadata=()=>hVid.play().catch(()=>{});
+  await hVid.play().catch(()=>{});
+  try{if(micSrc)micSrc.disconnect();}catch(e){}
+  micSrc=actx.createMediaStreamSource(hostStream);
+  micSrc.connect(hostBus);
+  micAnalyser=actx.createAnalyser();micAnalyser.fftSize=256;
+  micSrc.connect(micAnalyser);
+  micData=new Uint8Array(micAnalyser.frequencyBinCount);
+  const btn=document.getElementById('camBtn');
+  btn.innerText='⏹️ ক্যামেরা বন্ধ';btn.classList.add('on');
+  document.getElementById('statusBadge').innerText='● ON AIR';
+}
+
+function stopHostStream(){
+  if(hostStream){hostStream.getTracks().forEach(t=>t.stop());hostStream=null;}
+  try{if(micSrc)micSrc.disconnect();}catch(e){}
+  micSrc=null;micAnalyser=null;micData=null;
+}
+
+async function toggleStudioCam(){
+  const btn=document.getElementById('camBtn');
+  if(hostStream){
+    stopHostStream();
+    btn.innerText='🎥 ক্যামেরা চালু';btn.classList.remove('on');
+    document.getElementById('statusBadge').innerText=online?'● ONLINE':'STANDBY';
+    return;
+  }
+  try{await startCameraStream();}catch(e){alert('ক্যামেরা ও মাইক্রোফোন পারমিশন Allow করুন। ('+((e&&e.name)||'')+')');}
+}
+
+async function flipStudioCam(){
+  facing=facing==='user'?'environment':'user';
+  if(hostStream){
+    stopHostStream();
+    await new Promise(r=>setTimeout(r,400));
+    try{await startCameraStream();}catch(e){alert('আবার ক্যামেরা চালু বাটনে চাপ দিন।');}
+  }
+}
+
+/* ================= UI TOGGLES ================= */
+function toggleVirtualBG(){
+  virtualBGOn=!virtualBGOn;
+  if(virtualBGOn)loadSegmentation();
+  const b=document.getElementById('vBgBtn');
+  b.innerText=virtualBGOn?'🏢 স্টুডিও ব্যাকগ্রাউন্ড: ON':'🏢 স্টুডিও ব্যাকগ্রাউন্ড: OFF';
+  b.classList.toggle('on',virtualBGOn);
+}
+function toggleDeskProps(){
+  deskPropsOn=!deskPropsOn;
+  const b=document.getElementById('deskBtn');
+  b.innerText=deskPropsOn?'🪑 ডেস্ক ও প্রপস: ON':'🪑 ডেস্ক ও প্রপস: OFF';
+  b.classList.toggle('on',deskPropsOn);
+}
+function loadCustomStudio(inp){
+  if(!inp.files||!inp.files[0])return;
+  const img=new Image();
+  img.onload=()=>{customStudioImg=img;if(!virtualBGOn)toggleVirtualBG();};
+  img.src=URL.createObjectURL(inp.files[0]);
+}
+function resetStudioBG(){customStudioImg=null;}
+function loadBRoll(inp){
+  if(!inp.files||!inp.files[0])return;
+  const img=new Image();
+  img.onload=()=>{
+    brollImg=img;showBRoll=true;
+    const b=document.getElementById('brollToggleBtn');
+    b.style.display='block';b.innerText='🙈 ছবি লুকান';b.classList.add('on');
+  };
+  img.src=URL.createObjectURL(inp.files[0]);
+}
+function toggleBRoll(){
+  showBRoll=!showBRoll;
+  const b=document.getElementById('brollToggleBtn');
+  b.innerText=showBRoll?'🙈 ছবি লুকান':'👁️ ছবি দেখান';
+  b.classList.toggle('on',showBRoll);
+}
+function loadLogo(inp){
+  if(!inp.files||!inp.files[0])return;
+  const img=new Image();
+  img.onload=()=>{logoImg=img;};
+  img.src=URL.createObjectURL(inp.files[0]);
+}
+function toggleMirror(){
+  mirrorHost=!mirrorHost;
+  const b=document.getElementById('mirrorBtn');
+  b.innerText=mirrorHost?'🪞 মিরর: ON':'🪞 মিরর: OFF';
+  b.classList.toggle('on',mirrorHost);
+}
+function toggleRatio(){
+  isVertical=!isVertical;
+  LW=isVertical?450:720;LH=isVertical?800:405;
+  OS=isVertical?1.6:1280/720;
+  applyCanvasSize();
+  tickerX=LW;
+  document.getElementById('ratioBtn').innerText=isVertical?'📱 9:16 রিলস':'📐 16:9 টিভি';
+}
+function toggleLayout(){
+  splitMode=!splitMode;
+  document.getElementById('layoutBtn').innerText=splitMode?'🪟 গেস্ট: Split':'🖼️ গেস্ট: PiP';
+}
+function toggleNameTag(){
+  showName=!showName;
+  document.getElementById('nameToggleBtn').innerText=showName?'নাম ব্যানার: ON':'নাম ব্যানার: OFF';
+}
+function togglePrompter(){
+  tpOn=!tpOn;
+  document.getElementById('prompterBox').style.display=tpOn?'block':'none';
+  document.getElementById('tpBtn').innerText=tpOn?'বন্ধ করুন':'চালু করুন';
+  tpY=55;
+}
+
+/* ================= DRAWING ================= */
+function drawVirtualStudioBG(W,H,chName){
+  if(customStudioImg){drawCover(customStudioImg,0,0,W,H,false);return;}
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#040b1a');grad.addColorStop(0.5,'#0a1f44');grad.addColorStop(1,'#030812');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+
+  ctx.fillStyle='rgba(0,229,255,0.08)';
+  ctx.fillRect(W*0.06,0,W*0.14,H);ctx.fillRect(W*0.80,0,W*0.14,H);
+  ctx.fillStyle='#00e5ff';
+  ctx.fillRect(W*0.20,0,3,H);ctx.fillRect(W*0.80,0,3,H);
+  ctx.fillStyle='#ff1e42';
+  ctx.fillRect(W*0.06,0,3,H);ctx.fillRect(W*0.94,0,3,H);
+
+  ctx.strokeStyle='rgba(0,229,255,0.14)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  ctx.save();
+  ctx.fillStyle='rgba(6,16,36,0.88)';ctx.strokeStyle='#00e5ff';ctx.lineWidth=2;
+  ctx.fillRect(W*0.03,H*0.22,W*0.24,H*0.32);
+  ctx.strokeRect(W*0.03,H*0.22,W*0.24,H*0.32);
+  ctx.fillStyle='#ff1e42';ctx.fillRect(W*0.03,H*0.22,W*0.24,18);
+  ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.fillText('LIVE STUDIO FEED',W*0.045,H*0.22+13);
+  ctx.fillStyle='#00e5ff';ctx.font='bold 16px sans-serif';ctx.fillText(chName,W*0.045,H*0.37);
+  ctx.fillStyle='#ffb300';ctx.font='bold 10px monospace';ctx.fillText('24/7 NEWS DESK',W*0.045,H*0.44);
+
+  ctx.fillStyle='rgba(6,16,36,0.88)';
+  ctx.fillRect(W*0.73,H*0.22,W*0.24,H*0.32);
+  ctx.strokeRect(W*0.73,H*0.22,W*0.24,H*0.32);
+  ctx.fillStyle='#ffb300';ctx.fillRect(W*0.73,H*0.22,W*0.24,18);
+  ctx.fillStyle='#000';ctx.font='bold 11px sans-serif';ctx.fillText('GLOBAL RADAR',W*0.745,H*0.22+13);
+  ctx.beginPath();ctx.arc(W*0.85,H*0.39,28,0,Math.PI*2);ctx.strokeStyle='rgba(0,229,255,0.6)';ctx.stroke();
+  ctx.beginPath();ctx.arc(W*0.85,H*0.39,16,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+}
+
+function drawDeskAndProps(W,H,chName){
+  const barH=32,hlH=42;
+  const deskTop=H-barH-hlH-48;
+  const deskH=52;
+
+  ctx.save();
+  const dGrad=ctx.createLinearGradient(0,deskTop,0,deskTop+deskH);
+  dGrad.addColorStop(0,'#1b2a47');dGrad.addColorStop(0.2,'#0d172a');dGrad.addColorStop(1,'#060b14');
+  ctx.fillStyle=dGrad;
+  ctx.beginPath();
+  ctx.moveTo(0,deskTop+10);
+  ctx.quadraticCurveTo(W/2,deskTop-8,W,deskTop+10);
+  ctx.lineTo(W,deskTop+deskH);ctx.lineTo(0,deskTop+deskH);
+  ctx.closePath();ctx.fill();
+
+  ctx.strokeStyle='#00e5ff';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(0,deskTop+10);ctx.quadraticCurveTo(W/2,deskTop-8,W,deskTop+10);ctx.stroke();
+
+  const rr=(x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);};
+
+  const lx=W*0.13,ly=deskTop-26;
+  ctx.fillStyle='#101828';ctx.strokeStyle='#475569';ctx.lineWidth=2;
+  rr(lx,ly,98,56,5);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#0284c7';rr(lx+5,ly+5,88,44,3);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='center';
+  ctx.fillText(chName,lx+49,ly+25);
+  ctx.fillStyle='#ffb300';ctx.font='bold 7px monospace';
+  ctx.fillText('NEWS TERMINAL',lx+49,ly+37);
+  ctx.textAlign='left';
+  ctx.fillStyle='#94a3b8';ctx.fillRect(lx-8,ly+55,114,5);
+
+  const mx=W*0.76,my=deskTop-44;
+  ctx.strokeStyle='#cbd5e1';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(mx,my+32);ctx.lineTo(mx+8,deskTop+16);ctx.stroke();
+  ctx.fillStyle='#334155';ctx.beginPath();ctx.ellipse(mx+8,deskTop+17,16,5,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ff1e42';ctx.fillRect(mx-14,my+14,28,16);
+  ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(mx-14,my+14,28,16);
+  ctx.fillStyle='#fff';ctx.font='bold 6.5px sans-serif';ctx.textAlign='center';
+  ctx.fillText(chName.slice(0,9),mx,my+24);ctx.textAlign='left';
+  ctx.fillStyle='#1e293b';rr(mx-9,my-8,18,24,8);ctx.fill();
+  ctx.strokeStyle='#ff1e42';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(mx-9,my+8);ctx.lineTo(mx+9,my+8);ctx.stroke();
+
+  const cx=W*0.87,cy=deskTop-8;
+  steamPhase+=0.05;
+  ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.lineWidth=1.5;
+  for(let s=0;s<2;s++){
+    ctx.beginPath();
+    const sx=cx+10+s*10;
+    ctx.moveTo(sx,cy-3);
+    ctx.quadraticCurveTo(sx+Math.sin(steamPhase+s)*5,cy-12,sx-Math.cos(steamPhase+s)*4,cy-20);
+    ctx.stroke();
+  }
+  ctx.strokeStyle='#e2e8f0';ctx.lineWidth=3.5;
+  ctx.beginPath();ctx.arc(cx+28,cy+13,7,-Math.PI/2,Math.PI/2);ctx.stroke();
+  ctx.fillStyle='#f8fafc';rr(cx,cy,28,26,[2,2,6,6]);ctx.fill();
+  ctx.fillStyle='#ff1e42';ctx.fillRect(cx,cy+8,28,9);
+  ctx.fillStyle='#fff';ctx.font='bold 5.5px sans-serif';ctx.textAlign='center';
+  ctx.fillText(chName.slice(0,8),cx+14,cy+14.5);ctx.textAlign='left';
+  ctx.restore();
+}
+
+function drawCover(src,x,y,w,h,mirror=false,skipPlaceholder=false){
+  if(!src)return;
+  const sw=src.videoWidth||src.naturalWidth||src.width||0;
+  const sh=src.videoHeight||src.naturalHeight||src.height||0;
+  if(!sw||!sh){
+    if(skipPlaceholder)return;
+    ctx.fillStyle='#0a101d';ctx.fillRect(x,y,w,h);
+    ctx.fillStyle='#3b4d6b';ctx.font='bold 15px sans-serif';ctx.textAlign='center';
+    ctx.fillText('NO SIGNAL // CAMERA STANDBY',x+w/2,y+h/2);ctx.textAlign='left';
+    return;
+  }
+  const scale=Math.max(w/sw,h/sh),nw=sw*scale,nh=sh*scale;
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  if(mirror){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(src,(w-nw)/2,(h-nh)/2,nw,nh);}
+  else{ctx.drawImage(src,x+(w-nw)/2,y+(h-nh)/2,nw,nh);}
+  ctx.restore();
+}
+
+function guestHasFrame(g){
+  const v=g.vidEl;
+  return (v.videoWidth||0)>0&&(v.videoHeight||0)>0&&v.readyState>=2;
+}
+
+function drawMultiGuests(W,H){
+  const list=guests.slice(0,maxGuests);
+  if(list.length===0)return;
+  if(splitMode){
+    const count=list.length;
+    const areaX=isVertical?0:W*0.5;
+    const areaY=isVertical?H*0.5:0;
+    const areaW=isVertical?W:W*0.5;
+    const areaH=isVertical?H*0.5:H;
+    list.forEach((g,i)=>{
+      let gx=areaX,gy=areaY,cellW=areaW,cellH=areaH;
+      if(count===2){cellH=areaH/2;gy=areaY+i*cellH;}
+      if(guestHasFrame(g)){
+        drawCover(g.vidEl,gx,gy,cellW,cellH,false);
+      }else{
+        ctx.fillStyle='#091326';ctx.fillRect(gx,gy,cellW,cellH);
+        ctx.fillStyle='#ffb300';ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+        ctx.fillText(`GUEST ${i+1} CONNECTING...`,gx+cellW/2,gy+cellH/2);ctx.textAlign='left';
+      }
+      ctx.strokeStyle='#00e5ff';ctx.lineWidth=1.5;ctx.strokeRect(gx,gy,cellW,cellH);
+      ctx.fillStyle='rgba(0,0,0,0.75)';ctx.fillRect(gx+4,gy+cellH-20,Math.min(110,cellW-8),16);
+      ctx.fillStyle='#00e5ff';ctx.font='bold 9px sans-serif';ctx.fillText(`📡 GUEST ${i+1}`,gx+8,gy+cellH-9);
+    });
+  }else{
+    const pw=isVertical?120:165;
+    const ph=isVertical?85:95;
+    list.forEach((g,i)=>{
+      const px=W-pw-12;
+      const py=66+i*(ph+8);
+      if(py+ph>H-80)return;
+      ctx.fillStyle='#00e5ff';ctx.fillRect(px-2,py-2,pw+4,ph+4);
+      if(guestHasFrame(g)){
+        drawCover(g.vidEl,px,py,pw,ph,false);
+      }else{
+        ctx.fillStyle='#091326';ctx.fillRect(px,py,pw,ph);
+        ctx.fillStyle='#ffb300';ctx.font='bold 9px sans-serif';
+        ctx.fillText('CONNECTING...',px+10,py+ph/2);
+      }
+      ctx.fillStyle='rgba(0,0,0,0.78)';ctx.fillRect(px,py+ph-17,pw,17);
+      ctx.fillStyle='#00e5ff';ctx.font='bold 9px sans-serif';ctx.fillText(`📡 GUEST ${i+1}`,px+5,py+ph-5);
+    });
+  }
+}
+
+function renderBroadcast(){
+  const W=LW,H=LH;
+  ctx.setTransform(OS,0,0,OS,0,0);
+  ctx.imageSmoothingEnabled=true;
+  try{ctx.imageSmoothingQuality='high';}catch(e){}
+  const ch=(document.getElementById('chName').value||'PATHIK TV').toUpperCase();
+  ctx.fillStyle='#04070d';ctx.fillRect(0,0,W,H);
+
+  if(actx&&bgmGain){
+    const avg=voiceLevel();
+    const baseVol=parseInt(document.getElementById('bgmVol').value)/100;
+    const targetVol=avg>18?baseVol*0.22:baseVol;
+    bgmGain.gain.setTargetAtTime(targetVol,actx.currentTime,0.12);
+    bedGain.gain.setTargetAtTime(targetVol*0.75,actx.currentTime,0.12);
+  }
+
+  if(virtualBGOn&&selfieSeg&&!segBusy&&hVid.readyState>=2){
+    segBusy=true;
+    try{
+      const pr=selfieSeg.send({image:hVid});
+      if(pr&&pr.catch)pr.catch(()=>{segBusy=false;});
+    }catch(e){segBusy=false;}
+  }
+
+  if(guests.length>0&&splitMode){
+    if(isVertical){
+      if(virtualBGOn){drawVirtualStudioBG(W,H/2,ch);drawCover(segCvs,0,0,W,H/2,mirrorHost,true);}
+      else{drawCover(hVid,0,0,W,H/2,mirrorHost);}
+      ctx.fillStyle='#00e5ff';ctx.fillRect(0,H/2-2,W,4);
+    }else{
+      if(virtualBGOn){drawVirtualStudioBG(W/2,H,ch);drawCover(segCvs,0,0,W/2,H,mirrorHost,true);}
+      else{drawCover(hVid,0,0,W/2,H,mirrorHost);}
+      ctx.fillStyle='#00e5ff';ctx.fillRect(W/2-2,0,4,H);
+    }
+    drawMultiGuests(W,H);
+  }else{
+    if(virtualBGOn){
+      drawVirtualStudioBG(W,H,ch);
+      if(hVid.readyState>=2)drawCover(segCvs,0,0,W,H,mirrorHost,true);
+    }else{
+      drawCover(hVid,0,0,W,H,mirrorHost);
+    }
+    if(deskPropsOn)drawDeskAndProps(W,H,ch);
+
+    if(showBRoll&&brollImg){
+      const bw=isVertical?W-40:W*0.54,bh=isVertical?H*0.34:H*0.50;
+      const bx=(W-bw)/2,by=isVertical?90:54;
+      ctx.fillStyle='#ffb300';ctx.fillRect(bx-3,by-3,bw+6,bh+6);
+      drawCover(brollImg,bx,by,bw,bh,false);
+      ctx.fillStyle='rgba(0,0,0,0.75)';ctx.fillRect(bx,by,92,20);
+      ctx.fillStyle='#ffb300';ctx.font='bold 10px sans-serif';ctx.fillText('📷 FILE FOOTAGE',bx+6,by+14);
+    }
+    drawMultiGuests(W,H);
+  }
+
+  ctx.fillStyle='#ff1e42';ctx.fillRect(14,14,62,26);
+  ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';ctx.fillText('● LIVE',21,32);
+
+  const timeStr=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  ctx.fillStyle='rgba(6,10,18,0.85)';ctx.fillRect(76,14,88,26);
+  ctx.fillStyle='#00e5ff';ctx.font='bold 13px monospace';ctx.fillText(timeStr,83,31);
+
+  const loc=document.getElementById('locName').value||'';
+  if(logoImg){
+    ctx.drawImage(logoImg,W-95,12,80,45);
+  }else{
+    ctx.fillStyle='rgba(6,10,18,0.88)';ctx.fillRect(W-154,14,140,28);
+    ctx.fillStyle='#ffb300';ctx.fillRect(W-154,14,5,28);
+    ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';ctx.fillText(ch,W-142,33);
+  }
+  if(loc){
+    const ly=logoImg?60:42;
+    ctx.fillStyle='rgba(255,30,66,0.92)';ctx.fillRect(W-154,ly,140,18);
+    ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.fillText('📍 '+loc,W-148,ly+12);
+  }
+
+  const barH=32,hlH=42,hlY=H-barH-hlH;
+  if(showName){
+    const an=document.getElementById('anchorName').value||'';
+    const ar=document.getElementById('anchorRole').value||'';
+    if(an){
+      const ny=hlY-26;
+      ctx.fillStyle='rgba(0,229,255,0.94)';ctx.fillRect(14,ny,260,23);
+      ctx.fillStyle='#000';ctx.font='bold 12px sans-serif';
+      ctx.fillText(an+(ar?' • '+ar:''),22,ny+15);
+    }
+  }
+
+  const hl=document.getElementById('headline').value||'';
+  ctx.fillStyle='rgba(10,16,28,0.94)';ctx.fillRect(0,hlY,W,hlH);
+  ctx.fillStyle='#ff1e42';ctx.fillRect(0,hlY,8,hlH);
+  ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText(hl,18,hlY+27);
+
+  const tk=document.getElementById('ticker').value||'';
+  ctx.fillStyle='#b71c1c';ctx.fillRect(0,H-barH,W,barH);
+  ctx.fillStyle='#ffb300';ctx.fillRect(0,H-barH,102,barH);
+  ctx.fillStyle='#000';ctx.font='bold 13px sans-serif';ctx.fillText('BREAKING',12,H-11);
+
+  ctx.save();ctx.beginPath();ctx.rect(105,H-barH,W-105,barH);ctx.clip();
+  ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';
+  const tw=ctx.measureText(tk).width;
+  ctx.fillText(tk,tickerX,H-10);
+  tickerX-=2.2;
+  if(tickerX<105-tw)tickerX=W;
+  ctx.restore();
+
+  if(tpOn){
+    const txtEl=document.getElementById('prompterTxt');
+    txtEl.innerText=document.getElementById('scriptInput').value;
+    tpY-=parseInt(document.getElementById('tpSpeed').value)*0.22;
+    if(tpY<-txtEl.offsetHeight)tpY=65;
+    txtEl.style.transform=`translateY(${tpY}px)`;
+  }
+
+  requestAnimationFrame(renderBroadcast);
+}
+
+/* ================= SNAPSHOT / RECORD ================= */
+function takeSnapshot(){
+  cvs.toBlob(b=>{
+    if(!b)return;
+    const url=URL.createObjectURL(b);
+    const dl=document.getElementById('dlArea');
+    dl.style.display='block';
+    dl.innerHTML=`<a href="${url}" download="PATHIK_NEWS_${Date.now()}.png" style="display:block;text-align:center;padding:9px;background:#00e5ff;color:#000;font-weight:bold;border-radius:6px;text-decoration:none;font-size:.8rem">⬇ ব্রেকিং নিউজ কার্ড (PNG) ডাউনলোড করুন</a>`;
+  },'image/png');
+}
+
+function toggleRecord(){
+  const btn=document.getElementById('recBtn');
+  if(isRec){
+    recorder.stop();isRec=false;
+    btn.innerText='🔴 REC ভিডিও';btn.classList.remove('on');
+    return;
+  }
+  ensureAudio();
+  const cStream=cvs.captureStream(30);
+  if(mixDest&&mixDest.stream.getAudioTracks().length>0){
+    mixDest.stream.getAudioTracks().forEach(t=>cStream.addTrack(t));
+  }
+  chunks=[];
+  const types=['video/webm;codecs=vp8,opus','video/webm','video/mp4',''];
+  let opt={};
+  for(const t of types){
+    if(!t||MediaRecorder.isTypeSupported(t)){opt=t?{mimeType:t}:{};break;}
+  }
+  opt.videoBitsPerSecond=5000000;
+  try{recorder=new MediaRecorder(cStream,opt);}
+  catch(e){recorder=new MediaRecorder(cvs.captureStream(30));}
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
+  recorder.onstop=()=>{
+    const ext=(recorder.mimeType||'').includes('mp4')?'mp4':'webm';
+    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+    const url=URL.createObjectURL(blob);
+    const dl=document.getElementById('dlArea');
+    dl.style.display='block';
+    dl.innerHTML=`<a href="${url}" download="PATHIK_STUDIO_${Date.now()}.${ext}" style="display:block;text-align:center;padding:9px;background:#00e676;color:#000;font-weight:bold;border-radius:6px;text-decoration:none;font-size:.8rem">⬇ রেকর্ড করা নিউজ ভিডিও ডাউনলোড করুন</a>`;
+  };
+  recorder.start(500);isRec=true;
+  btn.innerText='⏹️ রেকর্ডিং সেভ করুন';btn.classList.add('on');
+}
+</script>
+</body>
+  </html>

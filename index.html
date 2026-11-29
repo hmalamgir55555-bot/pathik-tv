@@ -258,7 +258,7 @@ let guests=[];
 let facing='user',isVertical=false,splitMode=true,mirrorHost=false;
 let showName=true,showBRoll=false,brollImg=null,logoImg=null;
 let virtualBGOn=false,deskPropsOn=true,customStudioImg=null;
-let recorder=null,chunks=[],isRec=false,tpOn=false,tpY=45,steamPhase=0;
+let recStart=0,recorder=null,chunks=[],isRec=false,tpOn=false,tpY=45,steamPhase=0;
 
 /* লজিক্যাল সাইজ (ডিজাইন কো-অর্ডিনেট) ও আউটপুট স্কেল: ক্যানভাস এখন 1280x720 (ভার্টিক্যালে 720x1280) */
 let LW=720,LH=405,OS=1280/720,tickerX=720;
@@ -1264,15 +1264,25 @@ function toggleRecord(){
   try{recorder=new MediaRecorder(cStream,opt);}
   catch(e){recorder=new MediaRecorder(cvs.captureStream(30));}
   recorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
-  recorder.onstop=()=>{
-    const ext=(recorder.mimeType||'').includes('mp4')?'mp4':'webm';
-    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+  recorder.onstop=async()=>{
+    const mt=recorder.mimeType||'video/webm';
+    const ext=mt.includes('mp4')?'mp4':'webm';
+    let blob=new Blob(chunks,{type:mt});
+    const dur=Date.now()-recStart;
+    if(ext==='webm'){
+      try{
+        if(!window.ysFixWebmDuration){
+          await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/fix-webm-duration@1.0.5/fix-webm-duration.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+        }
+        if(window.ysFixWebmDuration)blob=await new Promise(r=>window.ysFixWebmDuration(blob,dur,r));
+      }catch(e){}
+    }
     const url=URL.createObjectURL(blob);
     const dl=document.getElementById('dlArea');
     dl.style.display='block';
-    dl.innerHTML=`<a href="${url}" download="PATHIK_STUDIO_${Date.now()}.${ext}" style="display:block;text-align:center;padding:9px;background:#00e676;color:#000;font-weight:bold;border-radius:6px;text-decoration:none;font-size:.8rem">⬇ রেকর্ড করা নিউজ ভিডিও ডাউনলোড করুন</a>`;
+    dl.innerHTML=`<a href="${url}" download="PATHIK_STUDIO_${Date.now()}.${ext}" style="display:block;text-align:center;padding:9px;background:#00e676;color:#000;font-weight:bold;border-radius:6px;text-decoration:none;font-size:.8rem">⬇ ভিডিও ডাউনলোড (${ext.toUpperCase()}, ${Math.round(dur/1000)} সেকেন্ড)</a>`;
   };
-  recorder.start(500);isRec=true;
+  recStart=Date.now();recorder.start(500);isRec=true;
   btn.innerText='⏹️ রেকর্ডিং সেভ করুন';btn.classList.add('on');
 }
 if(!guestRoom){

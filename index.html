@@ -29,7 +29,7 @@ canvas#pgm{width:100%;display:block;background:#020408}
 .btn-a.on{background:var(--amber);color:#000}
 .btn-g{border-color:var(--green);background:rgba(0,230,118,.14);color:var(--green)}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
-input[type=text],textarea{width:100%;background:#04070d;border:1px solid var(--bd);color:#fff;padding:8px 10px;border-radius:6px;font-size:.77rem;margin-bottom:7px}
+input[type=text],input[type=password],textarea{width:100%;background:#04070d;border:1px solid var(--bd);color:#fff;padding:8px 10px;border-radius:6px;font-size:.77rem;margin-bottom:7px}
 .srow{display:flex;align-items:center;gap:8px;font-size:.72rem;color:var(--mut);margin-top:4px}
 .srow input{flex:1;accent-color:var(--cyan)}
 .linkbox{background:#04070c;border:1px dashed var(--cyan);padding:8px;border-radius:6px;font-size:.7rem;word-break:break-all;color:var(--cyan);margin-bottom:7px;font-family:monospace}
@@ -117,6 +117,17 @@ input[type=file]{display:none}
   </div>
 
   <div class="card">
+    <div class="ctitle"><span>📡 সরাসরি লাইভ (Facebook / YouTube)</span><span id="liveStatus" style="color:var(--mut)">বন্ধ</span></div>
+    <input type="text" id="pushUrl" placeholder="Stream URL (rtmps://... বা rtmp://...)">
+    <input type="password" id="pushKey" placeholder="Stream Key" autocomplete="off">
+    <input type="password" id="pushPass" placeholder="পাসওয়ার্ড (Vercel-এ PUSH_PASSWORD দিলে)" autocomplete="off">
+    <div class="row" style="margin-bottom:0">
+      <button class="btn btn-r" id="liveBtn" onclick="toggleLive()">▶ সরাসরি লাইভ শুরু</button>
+    </div>
+    <div style="font-size:.64rem;color:var(--mut);margin-top:6px">লাইভ চলার সময় 16:9/9:16 বদলাবেন না। Stream Key কাউকে দেবেন না।</div>
+  </div>
+
+  <div class="card">
     <div class="ctitle"><span>🏢 ভার্চুয়াল স্টুডিও সেট ও ডেস্ক প্রপস</span><span id="aiTag" style="color:var(--amber)">AI STUDIO READY</span></div>
     <div class="row">
       <button class="btn" id="vBgBtn" onclick="toggleVirtualBG()">🏢 স্টুডিও ব্যাকগ্রাউন্ড: OFF</button>
@@ -191,7 +202,12 @@ input[type=file]{display:none}
 <script>
 const params=new URLSearchParams(location.search);
 const guestRoom=params.get('guest');
-const STUDIO_UID=1;
+const STUDIO_UID=1,PUSH_UID=2;
+function newClient(){
+  const c=AgoraRTC.createClient({mode:'live',codec:'vp8'});
+  try{const p=c.setClientRole('host');if(p&&p.catch)p.catch(()=>{});}catch(e){}
+  return c;
+}
 let maxGuests=2;
 
 /* ---------- Agora SDK লোডার ---------- */
@@ -253,7 +269,7 @@ let micSrc=null,micAnalyser=null,micData=null,monitorOn=true;
 
 let cvs=null,ctx=null,hVid=null,bgmEl=null,segCvs=null,segCtx=null,segBusy=false,selfieSeg=null,segLoading=false;
 
-window.addEventListener('pagehide',()=>{try{if(client)client.leave();}catch(e){}});
+window.addEventListener('pagehide',()=>{try{if(client)client.leave();}catch(e){}try{if(pushClient)pushClient.leave();}catch(e){}});
 ['pointerdown','touchstart','click'].forEach(ev=>document.addEventListener(ev,()=>{if(actx)ensureAudio();},{passive:true}));
 
 if(guestRoom){
@@ -461,7 +477,7 @@ async function toggleOnline(){
 async function goOnline(){
   ensureAudio();
   await sdkReady();
-  client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+  client=newClient();
   client.on('user-published',onPublished);
   client.on('user-unpublished',onUnpublished);
   client.on('user-left',u=>removeGuestByUid(u.uid));
@@ -570,7 +586,7 @@ function hookGuestAudio(g,mediaTrack){
 }
 
 async function onPublished(user,mediaType){
-  if(user.uid===STUDIO_UID)return;
+  if(user.uid===STUDIO_UID||user.uid===PUSH_UID)return;
   const g=getOrCreateGuest(user.uid);
   if(!g)return;
   try{
@@ -611,6 +627,80 @@ function copyInvite(){
   const txt=document.getElementById('inviteLink').innerText;
   if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>alert('গেস্ট লিংক কপি হয়েছে!')).catch(()=>prompt('লিংকটি কপি করুন:',txt));
   else prompt('লিংকটি কপি করুন:',txt);
+}
+
+/* ================= LIVE PUSH (Facebook / YouTube) ================= */
+let pushClient=null,pushV=null,pushA=null,liveId=null,liveTimer=null,liveBusy=false;
+function liveSet(t,c){const e=document.getElementById('liveStatus');e.innerText=t;e.style.color=c||'var(--mut)';}
+function setLiveBtn(s){
+  const b=document.getElementById('liveBtn');
+  if(s==='on'){b.className='btn btn-r on';b.innerText='⏹ লাইভ বন্ধ করুন';}
+  else if(s==='wait'){b.className='btn';b.innerText='⏳ চালু হচ্ছে...';}
+  else{b.className='btn btn-r';b.innerText='▶ সরাসরি লাইভ শুরু';}
+}
+async function pushApi(body){
+  const r=await fetch('/api/push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok)throw new Error((j&&j.error)||('HTTP '+r.status));
+  return j||{};
+}
+async function toggleLive(){
+  if(liveBusy)return;
+  liveBusy=true;
+  try{
+    if(liveId||pushClient)await stopLive();
+    else await startLive();
+  }catch(e){
+    liveSet('❌ '+errText(e),'var(--red)');
+    await stopLive(true);
+  }
+  liveBusy=false;
+}
+async function startLive(){
+  const server=document.getElementById('pushUrl').value.trim().replace(/\/+$/,'');
+  const key=document.getElementById('pushKey').value.trim();
+  const pass=document.getElementById('pushPass').value;
+  if(!/^rtmps?:\/\//i.test(server)){alert('Stream URL বসান (rtmp:// বা rtmps:// দিয়ে শুরু)');return;}
+  if(!key){alert('Stream Key বসান');return;}
+  try{localStorage.setItem('nc_push_url',server);localStorage.setItem('nc_push_pass',pass);}catch(e){}
+  setLiveBtn('wait');liveSet('সংযোগ হচ্ছে...','var(--amber)');
+  ensureAudio();await sdkReady();
+  pushClient=newClient();
+  const t=await fetchToken(room,PUSH_UID);
+  await pushClient.join(t.appId,room,t.token,PUSH_UID);
+  const prog=cvs.captureStream(30);
+  pushV=AgoraRTC.createCustomVideoTrack({mediaStreamTrack:prog.getVideoTracks()[0].clone(),bitrateMin:1500,bitrateMax:3000});
+  pushA=AgoraRTC.createCustomAudioTrack({mediaStreamTrack:mixDest.stream.getAudioTracks()[0].clone()});
+  await pushClient.publish([pushA,pushV]);
+  const j=await pushApi({action:'start',channel:room,uid:PUSH_UID,rtmpUrl:server+'/'+key,width:cvs.width,height:cvs.height,password:pass});
+  liveId=j.id;
+  try{localStorage.setItem('nc_live_id',liveId);}catch(e){}
+  setLiveBtn('on');
+  liveSet('⏳ '+(j.state||'connecting'),'var(--amber)');
+  liveTimer=setInterval(pollLive,5000);
+}
+async function pollLive(){
+  if(!liveId)return;
+  try{
+    const j=await pushApi({action:'status',id:liveId,password:document.getElementById('pushPass').value});
+    if(j.state==='running')liveSet('🔴 লাইভ চলছে','var(--red)');
+    else if(j.state==='failed')liveSet('❌ পুশ ব্যর্থ: URL/Key দেখে আবার শুরু করুন','var(--red)');
+    else liveSet('⏳ '+(j.state||'...'),'var(--amber)');
+  }catch(e){liveSet('স্ট্যাটাস: '+errText(e),'var(--amber)');}
+}
+async function stopLive(silent){
+  clearInterval(liveTimer);liveTimer=null;
+  const id=liveId;liveId=null;
+  try{localStorage.removeItem('nc_live_id');}catch(e){}
+  if(id){try{await pushApi({action:'stop',id,password:document.getElementById('pushPass').value});}catch(e){}}
+  try{if(pushClient&&(pushA||pushV))await pushClient.unpublish([pushA,pushV].filter(Boolean));}catch(e){}
+  try{if(pushA)pushA.close();}catch(e){}
+  try{if(pushV)pushV.close();}catch(e){}
+  pushA=null;pushV=null;
+  try{if(pushClient)await pushClient.leave();}catch(e){}
+  pushClient=null;
+  setLiveBtn('off');
+  if(!silent)liveSet('লাইভ বন্ধ','var(--mut)');
 }
 
 /* ================= GUEST SIDE (ফুল এইচডি) ================= */
@@ -666,7 +756,7 @@ async function gOnPublished(user,mt){
         gStudioOnline(true);
       }
       if(mt==='audio'&&user.audioTrack)user.audioTrack.play();
-    }else if(mt==='audio'){
+    }else if(mt==='audio'&&user.uid!==PUSH_UID){
       await client.subscribe(user,'audio');
       if(user.audioTrack)user.audioTrack.play();
     }
@@ -684,7 +774,7 @@ async function startGuestUplink(){
     gSet('CONNECTING...');
     await sdkReady();
     if(!client){
-      client=AgoraRTC.createClient({mode:'rtc',codec:'vp8'});
+      client=newClient();
       client.on('user-published',gOnPublished);
       client.on('user-unpublished',gOnUnpublished);
       client.on('user-left',u=>{if(u.uid===STUDIO_UID)gStudioOnline(false);});
@@ -1165,7 +1255,7 @@ function toggleRecord(){
     mixDest.stream.getAudioTracks().forEach(t=>cStream.addTrack(t));
   }
   chunks=[];
-  const types=['video/webm;codecs=vp8,opus','video/webm','video/mp4',''];
+  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm',''];
   let opt={};
   for(const t of types){
     if(!t||MediaRecorder.isTypeSupported(t)){opt=t?{mimeType:t}:{};break;}
@@ -1185,6 +1275,14 @@ function toggleRecord(){
   recorder.start(500);isRec=true;
   btn.innerText='⏹️ রেকর্ডিং সেভ করুন';btn.classList.add('on');
 }
+if(!guestRoom){
+  try{
+    const u=localStorage.getItem('nc_push_url');if(u)document.getElementById('pushUrl').value=u;
+    const pw=localStorage.getItem('nc_push_pass');if(pw)document.getElementById('pushPass').value=pw;
+    const old=localStorage.getItem('nc_live_id');
+    if(old){localStorage.removeItem('nc_live_id');pushApi({action:'stop',id:old,password:pw||''}).catch(()=>{});}
+  }catch(e){}
+}
 </script>
 </body>
-  </html>
+</html>

@@ -88,6 +88,7 @@ input[type=file]{display:none}
       <button class="btn" id="mirrorBtn" onclick="toggleMirror()">🪞 মিরর: OFF</button>
       <button class="btn" id="ratioBtn" onclick="toggleRatio()">📐 16:9 টিভি</button>
     </div>
+    <div class="row"><button class="btn" id="fmtBtn" onclick="toggleFmt()">🎞 রেকর্ড ফরম্যাট: MP4</button></div>
     <div id="dlArea" style="display:none;margin-top:6px"></div>
   </div>
 
@@ -1242,6 +1243,44 @@ function takeSnapshot(){
   },'image/png');
 }
 
+let preferWebm=false;
+function toggleFmt(){
+  preferWebm=!preferWebm;
+  document.getElementById('fmtBtn').innerText=preferWebm?'🎞 রেকর্ড ফরম্যাট: WebM':'🎞 রেকর্ড ফরম্যাট: MP4';
+}
+/* MP4-র ভেতরের মোট সময় (mvhd/tkhd/mdhd) ঠিক করে দেয় */
+async function fixMp4Duration(blob,durMs){
+  const buf=await blob.arrayBuffer();
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  const type=o=>String.fromCharCode(u8[o],u8[o+1],u8[o+2],u8[o+3]);
+  let movieTs=1000;
+  function walk(start,end){
+    let o=start;
+    while(o+8<=end){
+      let size=dv.getUint32(o),hdr=8;
+      const t=type(o+4);
+      if(size===1){size=Number(dv.getBigUint64(o+8));hdr=16;}
+      else if(size===0){size=end-o;}
+      if(size<8||o+size>end)break;
+      const b=o+hdr;
+      if(t==='moov'||t==='trak'||t==='mdia')walk(b,o+size);
+      else if(t==='mvhd'){
+        if(dv.getUint8(b)===0){movieTs=dv.getUint32(b+12);dv.setUint32(b+16,Math.round(durMs/1000*movieTs));}
+        else{movieTs=dv.getUint32(b+20);dv.setBigUint64(b+24,BigInt(Math.round(durMs/1000*movieTs)));}
+      }else if(t==='tkhd'){
+        if(dv.getUint8(b)===0)dv.setUint32(b+20,Math.round(durMs/1000*movieTs));
+        else dv.setBigUint64(b+28,BigInt(Math.round(durMs/1000*movieTs)));
+      }else if(t==='mdhd'){
+        if(dv.getUint8(b)===0){const ts=dv.getUint32(b+12);dv.setUint32(b+16,Math.round(durMs/1000*ts));}
+        else{const ts=dv.getUint32(b+20);dv.setBigUint64(b+24,BigInt(Math.round(durMs/1000*ts)));}
+      }
+      o+=size;
+    }
+  }
+  walk(0,buf.byteLength);
+  return new Blob([buf],{type:blob.type});
+}
+
 function toggleRecord(){
   const btn=document.getElementById('recBtn');
   if(isRec){
@@ -1255,7 +1294,7 @@ function toggleRecord(){
     mixDest.stream.getAudioTracks().forEach(t=>cStream.addTrack(t));
   }
   chunks=[];
-  const types=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm',''];
+  const types=preferWebm?['video/webm;codecs=vp8,opus','video/webm','video/mp4','']:['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm',''];
   let opt={};
   for(const t of types){
     if(!t||MediaRecorder.isTypeSupported(t)){opt=t?{mimeType:t}:{};break;}
@@ -1269,6 +1308,7 @@ function toggleRecord(){
     const ext=mt.includes('mp4')?'mp4':'webm';
     let blob=new Blob(chunks,{type:mt});
     const dur=Date.now()-recStart;
+    if(ext==='mp4'){try{blob=await fixMp4Duration(blob,dur);}catch(e){}}
     if(ext==='webm'){
       try{
         if(!window.ysFixWebmDuration){

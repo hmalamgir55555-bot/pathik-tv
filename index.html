@@ -136,8 +136,8 @@ input[type=file]{display:none}
       <button class="btn btn-a on" id="deskBtn" onclick="toggleDeskProps()">🪑 ডেস্ক ও প্রপস: ON</button>
     </div>
     <div class="row" style="margin-bottom:0">
-      <label class="btn" for="customStudioFile">🖼️ কাস্টম স্টুডিও ছবি</label>
-      <input type="file" id="customStudioFile" accept="image/*" onchange="loadCustomStudio(this)">
+      <label class="btn" for="customStudioFile">🖼️🎬 কাস্টম স্টুডিও ছবি/ভিডিও</label>
+      <input type="file" id="customStudioFile" accept="image/*,video/*,.mp4,.mov,.webm,.mkv,.3gp" onchange="loadCustomStudio(this)">
       <button class="btn btn-r" onclick="resetStudioBG()">🔄 ডিফল্ট স্টুডিও</button>
     </div>
   </div>
@@ -167,11 +167,17 @@ input[type=file]{display:none}
   <div class="card">
     <div class="ctitle"><span>🖼️ লাইভ ফুটেজ (B-Roll) ও চ্যানেল লোগো</span><span>MEDIA DECK</span></div>
     <div class="row" style="margin-bottom:0">
-      <label class="btn btn-a" for="brollFile">🖼️ ঘটনার ছবি লোড</label>
-      <input type="file" id="brollFile" accept="image/*" onchange="loadBRoll(this)">
+      <label class="btn btn-a" for="brollFile">🖼️🎬 ছবি/ভিডিও লোড</label>
+      <input type="file" id="brollFile" accept="image/*,video/*,.mp4,.mov,.webm,.mkv,.3gp" onchange="loadBRoll(this)">
       <button class="btn" id="brollToggleBtn" onclick="toggleBRoll()" style="display:none">👁️ ছবি দেখান</button>
       <label class="btn" for="logoFile">🏷️ চ্যানেল লোগো</label>
       <input type="file" id="logoFile" accept="image/*" onchange="loadLogo(this)">
+    </div>
+    <div id="vidCtl" style="display:none;margin-top:8px">
+      <div class="row"><button class="btn" id="vPlayBtn" onclick="vidPlay()">▶ চালান</button><button class="btn" onclick="vidRestart()">⏮ শুরু থেকে</button><button class="btn" id="vLoopBtn" onclick="vidLoop()">🔁 লুপ: OFF</button></div>
+      <div class="row"><button class="btn btn-a" id="vFullBtn" onclick="toggleFull()">⛶ মোড: বক্স</button><button class="btn btn-g" onclick="exportBroll()">🎞 গ্রাফিক্স সহ রেকর্ড করে ডাউনলোড</button></div>
+      <div class="srow"><span>ভিডিওর আওয়াজ: <b id="vVolLbl" style="color:var(--cyan)">100%</b></span><input type="range" id="vVol" min="0" max="100" value="100" oninput="vidVol(this.value)"></div>
+      <div class="dbg" id="vidInfo" style="margin-top:6px"></div>
     </div>
   </div>
 
@@ -922,20 +928,76 @@ function toggleDeskProps(){
 }
 function loadCustomStudio(inp){
   if(!inp.files||!inp.files[0])return;
+  const f=inp.files[0];
+  if(isVideoFile(f)){
+    const v=document.createElement('video');
+    v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');
+    v.src=URL.createObjectURL(f);
+    v.onloadeddata=()=>{customStudioImg=v;v.play().catch(()=>{});if(!virtualBGOn)toggleVirtualBG();};
+    return;
+  }
   const img=new Image();
   img.onload=()=>{customStudioImg=img;if(!virtualBGOn)toggleVirtualBG();};
-  img.src=URL.createObjectURL(inp.files[0]);
+  img.src=URL.createObjectURL(f);
 }
-function resetStudioBG(){customStudioImg=null;}
+function resetStudioBG(){try{if(customStudioImg&&customStudioImg.pause)customStudioImg.pause();}catch(e){}customStudioImg=null;}
+let isBrollVideo=false,brollFull=false,brollGain=null;
+function updBrollBtns(){
+  const f=document.getElementById('vFullBtn');if(f)f.innerText=brollFull?'⛶ মোড: ফুল স্ক্রিন':'⛶ মোড: বক্স';
+  const p=document.getElementById('vPlayBtn');if(p&&isBrollVideo&&brollImg)p.innerText=brollImg.paused?'▶ চালান':'⏸ থামান';
+}
+function isVideoFile(f){return (f.type||'').startsWith('video')||/\.(mp4|mov|webm|mkv|3gp|m4v)$/i.test(f.name||'');}
 function loadBRoll(inp){
   if(!inp.files||!inp.files[0])return;
-  const img=new Image();
-  img.onload=()=>{
-    brollImg=img;showBRoll=true;
-    const b=document.getElementById('brollToggleBtn');
-    b.style.display='block';b.innerText='🙈 ছবি লুকান';b.classList.add('on');
-  };
-  img.src=URL.createObjectURL(inp.files[0]);
+  const f=inp.files[0];
+  const b=document.getElementById('brollToggleBtn');
+  if(brollImg&&isBrollVideo){try{brollImg.pause();}catch(e){}}
+  if(isVideoFile(f)){
+    ensureAudio();
+    const v=document.createElement('video');
+    v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.loop=false;
+    v.src=URL.createObjectURL(f);
+    v.onloadedmetadata=()=>{
+      brollImg=v;isBrollVideo=true;showBRoll=true;
+      try{
+        const src=actx.createMediaElementSource(v);
+        brollGain=actx.createGain();
+        brollGain.gain.value=(parseInt(document.getElementById('vVol').value)||100)/100;
+        src.connect(brollGain);brollGain.connect(musicBus);
+      }catch(e){}
+      b.style.display='block';b.innerText='🙈 লুকান';b.classList.add('on');
+      document.getElementById('vidCtl').style.display='block';
+      const lb=document.getElementById('vLoopBtn');lb.innerText='🔁 লুপ: OFF';lb.classList.remove('on');
+      document.getElementById('vidInfo').innerText='ভিডিও: '+v.videoWidth+'x'+v.videoHeight+' • '+Math.round(v.duration)+' সেকেন্ড';
+      v.onplay=updBrollBtns;v.onpause=updBrollBtns;
+      updBrollBtns();
+    };
+    v.onerror=()=>alert('এই ভিডিও খোলা যাচ্ছে না। MP4 (H.264) করে নিন।');
+  }else{
+    const img=new Image();
+    img.onload=()=>{
+      brollImg=img;isBrollVideo=false;showBRoll=true;
+      b.style.display='block';b.innerText='🙈 ছবি লুকান';b.classList.add('on');
+      document.getElementById('vidCtl').style.display='none';
+    };
+    img.src=URL.createObjectURL(f);
+  }
+}
+function vidPlay(){const v=brollImg;if(!isBrollVideo||!v)return;ensureAudio();if(v.paused)v.play().catch(()=>{});else v.pause();updBrollBtns();}
+function vidRestart(){const v=brollImg;if(!isBrollVideo||!v)return;ensureAudio();v.currentTime=0;v.play().catch(()=>{});}
+function vidLoop(){const v=brollImg;if(!isBrollVideo||!v)return;v.loop=!v.loop;const b=document.getElementById('vLoopBtn');b.innerText=v.loop?'🔁 লুপ: ON':'🔁 লুপ: OFF';b.classList.toggle('on',v.loop);}
+function vidVol(x){document.getElementById('vVolLbl').innerText=x+'%';if(brollGain)brollGain.gain.value=x/100;}
+function toggleFull(){brollFull=!brollFull;updBrollBtns();}
+function exportBroll(){
+  if(!isBrollVideo||!brollImg){alert('আগে ভিডিও ফাইল বাছুন');return;}
+  if(isRec){alert('রেকর্ড চলছে, আগে বন্ধ করুন');return;}
+  ensureAudio();
+  brollFull=true;showBRoll=true;updBrollBtns();
+  const v=brollImg;v.loop=false;v.currentTime=0;
+  const done=()=>{v.removeEventListener('ended',done);setTimeout(()=>{if(isRec)toggleRecord();},400);};
+  v.addEventListener('ended',done);
+  toggleRecord();
+  v.play().catch(()=>{});
 }
 function toggleBRoll(){
   showBRoll=!showBRoll;
@@ -1256,7 +1318,7 @@ function renderBroadcast(ts){
     }
     if(deskPropsOn)drawDeskAndProps(W,H,ch);
 
-    if(showBRoll&&brollImg){
+    if(showBRoll&&brollImg&&!brollFull){
       const bw=isVertical?W-40:W*0.54,bh=isVertical?H*0.34:H*0.50;
       const bx=(W-bw)/2,by=isVertical?90:54;
       ctx.fillStyle='#ffb300';ctx.fillRect(bx-3,by-3,bw+6,bh+6);
@@ -1267,6 +1329,7 @@ function renderBroadcast(ts){
     drawMultiGuests(W,H);
   }
 
+  if(showBRoll&&brollImg&&brollFull)drawCover(brollImg,0,0,W,H,false);
   ctx.fillStyle=TH.accent;ctx.fillRect(14,14,62,26);
   ctx.globalAlpha=0.35+0.65*(0.5+0.5*Math.sin(performance.now()/260));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(26,27,4,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#fff';ctx.font='bold 14px sans-serif';ctx.fillText('LIVE',36,32);
 
